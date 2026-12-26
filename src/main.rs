@@ -32,7 +32,7 @@ impl LauncherApp {
 
     fn validate_folder(&mut self) -> bool {
         let Some(path) = self.minecraft_dir.as_ref() else {
-            self.status = "Сначала выберите папку с файлами Minecraft.".into();
+            self.status = "Сначала выберите папку Minecraft.".into();
             return false;
         };
 
@@ -78,10 +78,10 @@ impl LauncherApp {
         }
     }
 
-    fn use_offline_account(&mut self) {
+    fn sign_in(&mut self) {
         self.run_horizon_free(
-            vec!["account".into(), "offline".into()],
-            "Включение локального профиля",
+            vec!["account".into(), "sign-in".into()],
+            "Вход через Microsoft",
         );
     }
 
@@ -143,8 +143,8 @@ impl eframe::App for LauncherApp {
             ui.add_space(12.0);
             ui.heading("Запуск Horizon Free");
             ui.horizontal_wrapped(|ui| {
-                if ui.button("1. Локальный профиль").clicked() {
-                    self.use_offline_account();
+                if ui.button("1. Войти через Microsoft").clicked() {
+                    self.sign_in();
                 }
                 if ui.button("2. Подготовить ресурсы").clicked() {
                     self.prepare();
@@ -161,7 +161,7 @@ impl eframe::App for LauncherApp {
 
             ui.add_space(8.0);
             ui.small("Нужна установленная Horizon Free. Выберите папку Minecraft Java Edition с уже имеющимися файлами assets и versions.");
-            ui.small("Локальный профиль не требует регистрации в Luminous или входа Microsoft. Используйте игровые файлы из собственной копии Minecraft; лаунчер не скачивает их из неавторизованных источников.");
+            ui.small("Регистрация в Luminous не нужна. Для авторизованной игры используйте вход Microsoft в Horizon Free и свою копию Minecraft Java Edition.");
             ui.small("Команды Horizon Free запускаются в отдельных окнах.");
         });
     }
