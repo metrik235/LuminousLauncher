@@ -1,35 +1,47 @@
 # Luminous Launcher
 
-Rust desktop UI for Windows 10/11 x64. The Luminous interface delegates game preparation and launching to **Horizon Free**.
+Rust desktop UI for Windows 10/11 x64. Luminous delegates installation, resource preparation and game startup to Horizon Free.
 
-## What it does
+## Current compatibility limit
 
-- Keeps the Luminous interface.
-- Lets the user select the installed Horizon Free executable (`horizon-launcher.exe`).
-- Lets the user select their local Minecraft Java game directory.
-- Checks that the selected folder contains `assets` and `versions`.
-- Runs Horizon Free's documented commands:
-  1. `horizon-launcher account sign-in` — authenticate through Microsoft.
-  2. `horizon-launcher prepare --minecraft <game-folder>` — prepare from the selected local game files.
-  3. `horizon-launcher play` — launch the game.
-- Builds a Windows x64 executable with GitHub Actions.
+The Horizon Free repository README currently identifies its game as Minecraft **26.4.1**. It does not document support for Minecraft Java 1.21.11. This launcher therefore does **not** claim to launch 1.21.11. Do not select or label it as 1.21.11 unless Horizon Free adds explicit support for that version.
+
+## Features
+
+- Select the installed `horizon-launcher.exe`.
+- Select a local Minecraft Java game directory.
+- Check for `assets` and `versions`.
+- Install/update the latest Horizon Free release.
+- Choose a local offline profile name (3–16 ASCII letters, digits or underscore).
+- Prepare resources from the user's own Minecraft installation.
+- Start the selected Horizon Free instance.
+- Show CLI output in separate console windows.
+
+## Horizon Free command workflow
+
+The commands are based on the fork's published CLI reference:
+
+1. `horizon-launcher install latest`
+2. `horizon-launcher account offline <PLAYER_NAME>`
+3. `horizon-launcher prepare --minecraft <GAME_FOLDER>`
+4. `horizon-launcher play`
+
+Horizon Free source and CLI documentation: https://github.com/0CYBER/horizon-free
 
 ## Setup
 
-1. Download and install Horizon Free from its [GitHub releases](https://github.com/0CYBER/horizon-free/releases).
-2. Make sure your Minecraft Java Edition game folder contains its own `assets` and `versions` files.
+1. Download Horizon Free only from its [official releases](https://github.com/0CYBER/horizon-free/releases/latest).
+2. Install Minecraft Java Edition version required by the Horizon Free release and start it once.
 3. Build and open Luminous Launcher.
 4. Select Horizon Free's `horizon-launcher.exe` and your Minecraft game folder.
-5. Click **Войти через Microsoft**, then **Подготовить ресурсы**, then **Запустить игру**.
+5. Install/update Horizon Free, choose a local profile, prepare resources, then play.
 
-Horizon Free project and CLI documentation: https://github.com/0CYBER/horizon-free
+## Account and asset notes
 
-## Notes
-
-- Luminous itself does not require an account or registration.
-- Microsoft authentication and a Minecraft: Java Edition license are still required for authorized online play.
-- Use files from your own Minecraft Java Edition installation. Luminous does not provide game assets or bypass account/licensing checks.
-- Horizon Free's supported game and protocol versions are defined by the Horizon Free project; this Luminous UI does not independently implement a Minecraft client.
+- Luminous itself has no registration or account system.
+- Horizon Free's local/offline profile avoids Microsoft profile authentication. It is intended for offline play and servers that allow offline-mode; it does not provide an authenticated Minecraft account or online-mode identity.
+- Use your own Minecraft game files. Luminous does not distribute Minecraft assets or bypass ownership checks.
+- The Horizon Free fork states that it is unofficial and unaffiliated with Mojang/Microsoft or the original Horizon developers.
 
 ## Build locally (Windows)
 
@@ -41,6 +53,6 @@ cargo build --release
 
 The executable is at `target/release/luminous-launcher.exe`.
 
-## Build with GitHub Actions
+## GitHub Actions
 
-Pushes to `main` trigger `.github/workflows/windows.yml`. Download the `LuminousLauncher-Windows-x64` artifact from the successful Actions run.
+Pushes to `main` trigger the Windows x64 workflow. Download the `LuminousLauncher-Windows-x64` artifact from the successful Actions run.
