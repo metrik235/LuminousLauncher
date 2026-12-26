@@ -1,34 +1,35 @@
 # Luminous Launcher
 
-Rust desktop UI for Windows 10/11 x64 that launches the official Horizon Rust launcher workflow.
+Rust desktop UI for Windows 10/11 x64. The existing Luminous interface delegates game preparation and launching to **Horizon Free**.
 
 ## What it does
 
-- Selects a local Minecraft Java game directory.
-- Checks for the usual `assets` and `versions` folders.
-- Lets the user select `horizon-launcher.exe`.
-- Starts Horizon's documented CLI commands in visible console windows:
-  1. `horizon-launcher install latest`
-  2. `horizon-launcher account sign-in`
-  3. `horizon-launcher prepare --minecraft <game-folder>`
-  4. `horizon-launcher play`
+- Keeps the Luminous interface.
+- Lets the user select the installed Horizon Free executable (`horizon-launcher.exe`).
+- Lets the user select their local Minecraft Java game directory.
+- Checks that the selected folder contains `assets` and `versions`.
+- Runs Horizon Free's documented commands:
+  1. `horizon-launcher account offline` — select the local/offline profile.
+  2. `horizon-launcher prepare --minecraft <game-folder>` — prepare from the selected local game files.
+  3. `horizon-launcher play` — launch the game.
 - Builds a Windows x64 executable with GitHub Actions.
-
-## Important version and account notes
-
-Horizon is a native Rust client. Its current client build supports Minecraft 1.21.11 server protocol compatibility; this is not the same as running the old Java 1.21.11 client. Horizon's own release and prepared resources are managed by Horizon Launcher.
-
-Horizon requires a Microsoft account that owns Minecraft: Java Edition for normal play. Ely.by authentication is not a substitute for this ownership check. This project does not bypass licensing, account checks, or download protected game files for unlicensed use.
 
 ## Setup
 
-1. Install the official Horizon Launcher for Windows from the Horizon project's releases/documentation.
-2. Build and open Luminous Launcher.
-3. Select `horizon-launcher.exe` and your local Minecraft game directory.
-4. Use the four Horizon buttons in order. Microsoft sign-in opens in a separate console/browser flow.
-5. After Horizon has prepared its resources, use **Запустить игру**.
+1. Download and install Horizon Free from its [official GitHub releases](https://github.com/0CYBER/horizon-free/releases).
+2. Make sure you have a Minecraft Java game folder with its own `assets` and `versions` files already present.
+3. Build and open Luminous Launcher.
+4. Select Horizon Free's `horizon-launcher.exe` and your Minecraft game folder.
+5. Click **Локальный профиль**, then **Подготовить ресурсы**, then **Запустить игру**.
 
-Horizon CLI reference: https://github.com/horizon-rust/horizon/blob/main/docs/launcher-commands.md
+Horizon Free project and CLI documentation: https://github.com/0CYBER/horizon-free
+
+## Notes
+
+- Luminous itself does not require an account or registration.
+- The local profile is Horizon Free's offline account mode; it does not sign in to Microsoft.
+- Use files from your own Minecraft Java Edition installation. Luminous does not provide or fetch game assets from unauthorized sources.
+- Horizon Free's current releases and exact supported game/protocol versions are defined by the Horizon Free project; this Luminous UI does not independently implement a Minecraft client.
 
 ## Build locally (Windows)
 
