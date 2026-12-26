@@ -217,8 +217,12 @@ impl eframe::App for LauncherApp {
 fn main() -> eframe::Result<()> {
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
-            .with_inner_size([900.0, 700.0])
-            .with_min_inner_size([650.0, 560.0]),
+            .with_inner_size([820.0, 640.0])
+            .with_min_inner_size([620.0, 480.0]),
+        vsync: true,
+        multisampling: 0,
+        depth_buffer: 0,
+        stencil_buffer: 0,
         ..Default::default()
     };
 
