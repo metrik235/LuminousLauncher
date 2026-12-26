@@ -127,12 +127,6 @@ fn resolve_game_dir(path: &Path) -> PathBuf {
 
 impl eframe::App for LauncherApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
-        ctx.set_visuals(egui::Visuals::dark());
-        let mut style = (*ctx.style()).clone();
-        style.spacing.item_spacing = egui::vec2(12.0, 10.0);
-        style.spacing.button_padding = egui::vec2(14.0, 9.0);
-        ctx.set_style(style);
-
         egui::TopBottomPanel::top("top_bar").show(ctx, |ui| {
             ui.horizontal(|ui| {
                 ui.heading("LUMINOUS");
@@ -231,6 +225,13 @@ fn main() -> eframe::Result<()> {
     eframe::run_native(
         "Luminous Launcher",
         options,
-        Box::new(|_cc| Ok(Box::<LauncherApp>::default())),
+        Box::new(|cc| {
+            cc.egui_ctx.set_visuals(egui::Visuals::dark());
+            let mut style = (*cc.egui_ctx.style()).clone();
+            style.spacing.item_spacing = egui::vec2(12.0, 10.0);
+            style.spacing.button_padding = egui::vec2(14.0, 9.0);
+            cc.egui_ctx.set_style(style);
+            Ok(Box::<LauncherApp>::default())
+        }),
     )
 }
