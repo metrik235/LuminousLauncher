@@ -5,6 +5,5 @@ edition = "2021"
 description = "A Windows launcher preparation UI for a locally installed Minecraft Java environment"
 
 [dependencies]
-anyhow = "1"
 eframe = "0.31"
 rfd = "0.15"
