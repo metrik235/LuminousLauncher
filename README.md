@@ -50,6 +50,13 @@ The selected game directory must contain assets and versions.
 - Luminous reports that a child process was started; it does not currently wait for or interpret the child's final exit code. Read the separate console window before starting the next step.
 - Supported Minecraft versions depend on the selected Horizon Free release. This project intentionally does not hardcode a game-version claim.
 
+## Performance on older PCs
+
+- The UI uses the lightweight Glow/OpenGL renderer; the heavier WGPU backend is not enabled.
+- Multisampling is disabled to reduce GPU work, and vertical sync is enabled to avoid unnecessary rendering beyond the display refresh rate.
+- The default window is 820×640 and can be resized down to 620×480.
+- Release builds prioritize a smaller executable. These settings optimize the launcher UI, not Minecraft FPS; game performance depends on the PC and Minecraft settings.
+
 ## Build locally (Windows)
 
 Install Rust stable with the MSVC toolchain:
