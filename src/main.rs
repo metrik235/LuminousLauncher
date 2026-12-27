@@ -68,7 +68,7 @@ impl LauncherApp {
         };
 
         thread::spawn(move || {
-            let result = (|| -> Result<String, Box<dyn std::error::Error + Send + Sync>> {
+            let result = (|| -> std::result::Result<String, Box<dyn std::error::Error + Send + Sync>> {
                 let launcher = Launcher::new(game_dir);
                 if install {
                     let installed = launcher.install(InstallRequest::vanilla(version_id.clone()))?;
