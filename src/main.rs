@@ -1,22 +1,31 @@
 use eframe::egui;
+use mc_launcher_core::prelude::*;
 use std::{
-    ffi::OsString,
     path::{Path, PathBuf},
     process::Command,
+    sync::mpsc::{self, Receiver},
+    thread,
+    time::Duration,
 };
 
 struct LauncherApp {
     minecraft_dir: Option<PathBuf>,
-    horizon_launcher: Option<PathBuf>,
+    version: String,
+    player_name: String,
     status: String,
+    busy: bool,
+    worker: Option<Receiver<String>>,
 }
 
 impl Default for LauncherApp {
     fn default() -> Self {
         Self {
             minecraft_dir: None,
-            horizon_launcher: None,
-            status: "Выберите Horizon Free и папку Minecraft.".into(),
+            version: "1.21.11".into(),
+            player_name: "Player".into(),
+            status: "Выберите папку игры. Horizon Free больше не нужен.".into(),
+            busy: false,
+            worker: None,
         }
     }
 }
@@ -25,190 +34,180 @@ impl LauncherApp {
     fn choose_minecraft_dir(&mut self) {
         if let Some(path) = rfd::FileDialog::new().pick_folder() {
             self.minecraft_dir = Some(resolve_game_dir(&path));
-            self.status = "Путь выбран. Нажмите «Проверить папку».".into();
+            self.status = "Папка выбрана.".into();
         }
     }
 
-    fn choose_horizon_launcher(&mut self) {
-        if let Some(path) = rfd::FileDialog::new()
-            .add_filter("Horizon Free launcher", &["exe"])
-            .pick_file()
-        {
-            self.horizon_launcher = Some(path);
-            self.status = "Файл Horizon Free выбран.".into();
+    fn start_task(&mut self, install: bool, ctx: egui::Context) {
+        if self.busy {
+            return;
         }
-    }
-
-    fn validate_folder(&mut self) -> bool {
-        let Some(path) = self.minecraft_dir.as_ref() else {
-            self.status = "Сначала выберите папку экземпляра Prism или папку Minecraft.".into();
-            return false;
+        let Some(game_dir) = self.minecraft_dir.clone() else {
+            self.status = "Сначала выберите папку Minecraft.".into();
+            return;
         };
+        let version_id = self.version.trim().to_owned();
+        let player_name = self.player_name.trim().to_owned();
 
-        let resolved = resolve_game_dir(path);
-        if has_game_files(&resolved) {
-            self.minecraft_dir = Some(resolved);
-            self.status = "Папка найдена: assets и versions на месте.".into();
-            true
+        if version_id.is_empty() || player_name.is_empty() {
+            self.status = "Укажите версию Minecraft и имя игрока.".into();
+            return;
+        }
+        if !valid_player_name(&player_name) {
+            self.status = "Имя игрока должно содержать 3–16 латинских букв, цифр или подчёркиваний.".into();
+            return;
+        }
+
+        let (tx, rx) = mpsc::channel();
+        self.worker = Some(rx);
+        self.busy = true;
+        self.status = if install {
+            format!("Установка Minecraft {version_id}…")
         } else {
-            self.status = "Не найдены assets и versions. Выберите папку .minecraft внутри экземпляра Prism.".into();
-            false
-        }
-    }
-
-    fn run_horizon(&mut self, args: Vec<OsString>, action: &str) {
-        let Some(exe) = self.horizon_launcher.as_ref() else {
-            self.status = "Сначала выберите horizon-launcher.exe.".into();
-            return;
+            format!("Запуск Minecraft {version_id}…")
         };
 
-        if !exe.is_file() {
-            self.status = "Файл Horizon Free не найден. Проверьте путь.".into();
-            return;
-        }
+        thread::spawn(move || {
+            let result = (|| -> Result<String, Box<dyn std::error::Error + Send + Sync>> {
+                let launcher = Launcher::new(game_dir);
+                if install {
+                    let installed = launcher.install(InstallRequest::vanilla(version_id.clone()))?;
+                    return Ok(format!("Minecraft {} установлен. Теперь нажмите «Играть».", installed.version_id));
+                }
 
-        let mut command = Command::new(exe);
-        command.args(args);
+                let version = launcher.load_version(&version_id)?;
+                let launch = launcher.build_launch_command_from_version(
+                    &version,
+                    LaunchOptions {
+                        account: Account::offline(player_name),
+                        ..Default::default()
+                    },
+                )?;
 
-        #[cfg(windows)]
-        {
-            use std::os::windows::process::CommandExt;
-            command.creation_flags(0x00000010);
-        }
+                let mut process = Command::new(&launch.executable);
+                process
+                    .args(&launch.args)
+                    .current_dir(&launch.working_dir);
 
-        match command.spawn() {
-            Ok(_) => self.status = format!("{action}: процесс запущен. Дождитесь результата в отдельном окне."),
-            Err(error) => self.status = format!("Не удалось запустить Horizon Free: {error}"),
-        }
-    }
+                #[cfg(windows)]
+                {
+                    use std::os::windows::process::CommandExt;
+                    process.creation_flags(0x08000000);
+                }
 
-    fn install_or_update(&mut self) {
-        self.run_horizon(vec!["install".into(), "latest".into()], "Установка/обновление");
-    }
+                process.spawn()?;
+                Ok("Команда запуска Minecraft отправлена. Если окно игры не появилось, проверьте Java и файлы версии.".into())
+            })();
 
-    fn set_offline_account(&mut self) {
-        self.run_horizon(vec!["account".into(), "offline".into()], "Локальный офлайн-профиль");
-    }
-
-    fn prepare(&mut self) {
-        if !self.validate_folder() {
-            return;
-        }
-        let Some(path) = self.minecraft_dir.clone() else {
-            return;
-        };
-        self.run_horizon(
-            vec!["prepare".into(), "--minecraft".into(), path.into_os_string()],
-            "Подготовка игровых файлов",
-        );
-    }
-
-    fn play(&mut self) {
-        self.run_horizon(vec!["play".into()], "Запуск игры");
+            let message = match result {
+                Ok(message) => message,
+                Err(error) => format!("Ошибка: {error}"),
+            };
+            let _ = tx.send(message);
+            ctx.request_repaint();
+        });
     }
 }
 
+fn valid_player_name(name: &str) -> bool {
+    (3..=16).contains(&name.len())
+        && name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
+}
+
 fn has_game_files(path: &Path) -> bool {
-    path.is_dir() && path.join("assets").is_dir() && path.join("versions").is_dir()
+    path.is_dir() && path.join("versions").is_dir()
 }
 
 fn resolve_game_dir(path: &Path) -> PathBuf {
     if has_game_files(path) {
         return path.to_path_buf();
     }
-
     let nested = path.join(".minecraft");
     if has_game_files(&nested) {
         return nested;
     }
-
     path.to_path_buf()
 }
 
 impl eframe::App for LauncherApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        if let Some(worker) = &self.worker {
+            if let Ok(message) = worker.try_recv() {
+                self.status = message;
+                self.busy = false;
+                self.worker = None;
+            } else if self.busy {
+                ctx.request_repaint_after(Duration::from_millis(100));
+            }
+        }
+
         egui::TopBottomPanel::top("top_bar").show(ctx, |ui| {
             ui.horizontal(|ui| {
                 ui.heading("LUMINOUS");
-                ui.label(egui::RichText::new("LAUNCHER").small().color(egui::Color32::from_rgb(125, 165, 255)));
+                ui.label(egui::RichText::new("RUST LAUNCHER").small().color(egui::Color32::from_rgb(125, 165, 255)));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    ui.label(egui::RichText::new("HORIZON FREE").small().weak());
+                    ui.label(egui::RichText::new("NATIVE ENGINE").small().weak());
                 });
             });
         });
 
         egui::CentralPanel::default().show(ctx, |ui| {
             ui.add_space(8.0);
-            ui.heading("Готов к запуску?");
-            ui.label("Настрой один раз — затем подготовь файлы и запускай игру.");
+            ui.heading("Minecraft без Horizon Free");
+            ui.label("Установка и запуск Java Edition выполняются Rust-движком прямо внутри Luminous.");
             ui.add_space(12.0);
 
             ui.group(|ui| {
-                ui.horizontal(|ui| {
-                    ui.label(egui::RichText::new("01").strong().color(egui::Color32::from_rgb(125, 165, 255)));
-                    ui.heading("Пути и файлы");
-                });
-                ui.horizontal_wrapped(|ui| {
-                    if ui.button("Выбрать Horizon Free…").clicked() {
-                        self.choose_horizon_launcher();
-                    }
-                    if ui.button("Выбрать папку Minecraft…").clicked() {
-                        self.choose_minecraft_dir();
-                    }
-                    if ui.button("Проверить папку").clicked() {
-                        self.validate_folder();
-                    }
-                });
-                ui.small(format!("Horizon: {}", self.horizon_launcher.as_ref().map(|p| p.display().to_string()).unwrap_or_else(|| "не выбран".into())));
-                ui.small(format!("Minecraft: {}", self.minecraft_dir.as_ref().map(|p| p.display().to_string()).unwrap_or_else(|| "не выбрана".into())));
-                ui.small("Для Prism выбери папку экземпляра — Luminous попробует найти .minecraft внутри автоматически.");
-            });
-
-            ui.add_space(10.0);
-            ui.group(|ui| {
-                ui.horizontal(|ui| {
-                    ui.label(egui::RichText::new("02").strong().color(egui::Color32::from_rgb(125, 165, 255)));
-                    ui.heading("Подготовка");
-                });
-                ui.label("Команды Horizon Free выполняются в отдельном окне, чтобы были видны сообщения и ошибки.");
-                ui.horizontal_wrapped(|ui| {
-                    if ui.button("Установить / обновить Horizon").clicked() {
-                        self.install_or_update();
-                    }
-                    if ui.button("Включить офлайн-профиль").clicked() {
-                        self.set_offline_account();
-                    }
-                    if ui.button("Подготовить файлы").clicked() {
-                        self.prepare();
-                    }
-                });
-            });
-
-            ui.add_space(10.0);
-            ui.group(|ui| {
-                ui.horizontal(|ui| {
-                    ui.label(egui::RichText::new("03").strong().color(egui::Color32::from_rgb(125, 165, 255)));
-                    ui.heading("Игра");
-                });
-                if ui.add_sized([ui.available_width(), 42.0], egui::Button::new(
-                    egui::RichText::new("▶   ЗАПУСТИТЬ MINECRAFT").strong()
-                )).clicked() {
-                    self.play();
+                ui.heading("01 · Папка игры");
+                if ui.button("Выбрать папку Minecraft / Prism…").clicked() {
+                    self.choose_minecraft_dir();
                 }
+                ui.small(format!(
+                    "Путь: {}",
+                    self.minecraft_dir.as_ref().map(|p| p.display().to_string()).unwrap_or_else(|| "не выбрана".into())
+                ));
+                ui.small("Можно выбрать .minecraft или папку экземпляра Prism с подпапкой .minecraft.");
+            });
+
+            ui.add_space(10.0);
+            ui.group(|ui| {
+                ui.heading("02 · Параметры");
+                ui.horizontal(|ui| {
+                    ui.label("Версия:");
+                    ui.text_edit_singleline(&mut self.version);
+                });
+                ui.horizontal(|ui| {
+                    ui.label("Имя офлайн-профиля:");
+                    ui.text_edit_singleline(&mut self.player_name);
+                });
+                ui.small("Офлайн-профиль не подтверждает владение игрой и не подходит для серверов, требующих лицензионную авторизацию.");
+            });
+
+            ui.add_space(10.0);
+            ui.group(|ui| {
+                ui.heading("03 · Minecraft");
+                ui.horizontal_wrapped(|ui| {
+                    if ui.add_enabled(!self.busy, egui::Button::new("Скачать / установить версию")).clicked() {
+                        self.start_task(true, ctx.clone());
+                    }
+                    if ui.add_enabled(!self.busy, egui::Button::new("▶  Играть")).clicked() {
+                        self.start_task(false, ctx.clone());
+                    }
+                });
             });
 
             ui.add_space(10.0);
             ui.separator();
             ui.horizontal(|ui| {
                 ui.label(egui::RichText::new("СТАТУС").strong());
+                if self.busy {
+                    ui.spinner();
+                }
                 ui.label(&self.status);
             });
             ui.add_space(4.0);
             ui.label(egui::RichText::new(
-                "Важно: Luminous — интерфейс для Horizon Free, а не сам игровой движок. Используй собственные игровые файлы. Поддерживаемые версии и требования смотри в документации установленного Horizon Free."
-            ).small().weak());
-            ui.label(egui::RichText::new(
-                "Запуск команды означает только старт процесса — дождись результата в его окне, прежде чем переходить к следующему шагу."
+                "Luminous использует mc-launcher-core — библиотеку Rust для загрузки файлов Minecraft и подготовки команды Java. Сам Minecraft остаётся Java-приложением; установленная Java должна быть доступна через PATH."
             ).small().weak());
         });
     }
